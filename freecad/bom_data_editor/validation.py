@@ -8,6 +8,7 @@ import re
 from collections import defaultdict
 from typing import Dict, List, Sequence
 
+from ._log import log_ignored
 from .models import BOMRow, ValidationIssue, ValidationRule
 
 
@@ -157,6 +158,6 @@ def deserialize_rules(raw_json: str) -> List[ValidationRule]:
         data = json.loads(raw_json)
         if isinstance(data, list):
             return [ValidationRule.from_dict(item) for item in data if isinstance(item, dict)]
-    except Exception:
-        pass
+    except Exception as exc:
+        log_ignored("saved validation rules unreadable; using defaults", exc)
     return default_validation_rules()

@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Set
 
 from PySide import QtCore, QtGui, QtWidgets
 
+from .._log import log_ignored
 from ..engine import BOMEditorEngine
 from ..freecad_adapter import BOMDocumentObserver, FreeCADAdapter
 from ..models import BOMRow, ColumnSpec
@@ -161,8 +162,8 @@ class BOMEditorWidget(QtWidgets.QWidget):
                 raw = QtCore.QByteArray.fromBase64(encoded.encode("ascii"))
                 if not raw.isEmpty() and self.restoreGeometry(raw):
                     return
-            except Exception:
-                pass
+            except Exception as exc:
+                log_ignored("restoring window size", exc)
         # Sensible floating window default wide enough for all toolbar controls, clamped to screen.
         default_w, default_h = 1380, 780
         screen = QtGui.QGuiApplication.primaryScreen()
@@ -176,8 +177,8 @@ class BOMEditorWidget(QtWidgets.QWidget):
         try:
             encoded = bytes(self.saveGeometry().toBase64()).decode("ascii")
             self.adapter.set_preference(PREF_WINDOW_GEOMETRY, encoded)
-        except Exception:
-            pass
+        except Exception as exc:
+            log_ignored("saving window size", exc)
 
     # ------------------------------------------------------------------
     # UI construction
@@ -853,11 +854,10 @@ class BOMEditorWidget(QtWidgets.QWidget):
         elif chosen == act_zoom:
             self.adapter.select_objects(row.object_refs, fit_view=True)
         elif chosen == act_override_qty:
-            current_qty = int(row.derived_quantity)
             try:
                 current_qty = int(str(cell.current_value))
-            except Exception:
-                pass
+            except (TypeError, ValueError):
+                current_qty = int(row.derived_quantity)
             val, ok = QtWidgets.QInputDialog.getInt(
                 self,
                 "Override Quantity",
@@ -898,8 +898,8 @@ class BOMEditorWidget(QtWidgets.QWidget):
             if self._observer is not None:
                 try:
                     App.removeDocumentObserver(self._observer)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    log_ignored("stopping live sync", exc)
                 self._observer = None
 
     def _schedule_live_sync(self, _reason: str) -> None:

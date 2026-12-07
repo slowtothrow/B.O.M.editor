@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from ._log import log_ignored
 from .models import (
     BOM_PROPERTY_GROUP,
     QUANTITY_OVERRIDE_PROP,
@@ -219,8 +220,8 @@ def _get_property_type(obj: Any, prop_name: str) -> str:
             t = fn(prop_name)
             if t:
                 return str(t)
-        except Exception:
-            pass
+        except Exception as exc:
+            log_ignored(f"property type of {prop_name}", exc)
     return "App::PropertyString"
 
 
@@ -493,8 +494,8 @@ class FreeCADAdapter:
                     if isinstance(val, float) and val.is_integer():
                         return str(int(val))
                     return _stringify_value(val)
-            except Exception:
-                pass
+            except Exception as exc:
+                log_ignored(f"computed value of cell {addr}", exc)
         get_contents = getattr(sheet, "getContents", None)
         if callable(get_contents):
             try:
@@ -502,8 +503,8 @@ class FreeCADAdapter:
                 if raw.startswith("'"):
                     return raw[1:]
                 return raw
-            except Exception:
-                pass
+            except Exception as exc:
+                log_ignored(f"contents of cell {addr}", exc)
         cells_dict = getattr(sheet, "cells", None)
         if isinstance(cells_dict, dict):
             raw = str(cells_dict.get(addr, "") or "")
@@ -519,8 +520,8 @@ class FreeCADAdapter:
                 try:
                     clear_fn(addr)
                     return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    log_ignored(f"clearing cell {addr}", exc)
         if text.startswith("="):
             text = f"'{text}"
         sheet.set(addr, text)
@@ -687,8 +688,8 @@ class FreeCADAdapter:
                 active_view = getattr(doc_gui, "ActiveView", None) if doc_gui else None
                 if active_view is not None and hasattr(active_view, "fitSelection"):
                     active_view.fitSelection()
-        except Exception:
-            pass
+        except Exception as exc:
+            log_ignored("selecting objects in the 3D view", exc)
 
     def collect_bom_objects(self) -> List[Tuple[str, ObjectRef]]:
         """Traverse the active document and return (item_number, ObjectRef) pairs."""
@@ -1112,8 +1113,8 @@ class FreeCADAdapter:
                 "User parameter:BaseApp/Preferences/Mod/BOMDataEditor"
             )
             params.SetString(key, value)
-        except Exception:
-            pass
+        except Exception as exc:
+            log_ignored(f"saving preference {key}", exc)
 
 
 class BOMDocumentObserver:
@@ -1130,8 +1131,8 @@ class BOMDocumentObserver:
         if not self._suppressed:
             try:
                 self._on_model_changed(reason)
-            except Exception:
-                pass
+            except Exception as exc:
+                log_ignored(f"live sync after {reason}", exc)
 
     def slotChangedObject(self, obj: Any, prop: str) -> None:
         # Ignore pure visual/placement chatter to keep large assemblies snappy.
